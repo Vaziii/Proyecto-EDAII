@@ -1,0 +1,5 @@
+id_nodo,nombre,tipo
+B01,Bodega_Central_Norte,bodega
+C01,Centro_Distribucion_Centro,centro
+P01,Punto_Entrega_1,punto_entrega
+P99,Punto_Aislado,punto_entrega

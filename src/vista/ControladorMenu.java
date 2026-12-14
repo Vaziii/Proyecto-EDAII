@@ -18,7 +18,7 @@ import java.util.concurrent.ExecutionException;
 
 import static vista.MenuGrafico.*;
 
-/** Recibe los eventos del menú y coordina los datos y su presentación. */
+/** Coordina los eventos de la interfaz, los datos cargados y los algoritmos. */
 final class ControladorMenu {
     private final MenuGrafico vista;
     private final DecimalFormat numero = new DecimalFormat("0.######");
@@ -26,6 +26,7 @@ final class ControladorMenu {
     private MenuGrafico.BFS bfs;
     private MenuGrafico.DFS dfs;
 
+    /** Registra las acciones de los botones y las listas de selección. */
     ControladorMenu(MenuGrafico vista) {
         this.vista = vista;
 
@@ -43,10 +44,11 @@ final class ControladorMenu {
     }
 
     // Carga de archivos y simulación de cierres.
+    /** Solicita primero el CSV de nodos y después el de aristas. */
     private void elegirArchivos() {
-        File nodos = vista.elegirCSV("1 de 2  ·  Selecciona el CSV de nodos", new File("datos"));
+        File nodos = vista.elegirCSV("1 de 2 · Selecciona el CSV de nodos", new File("datos"));
         if (nodos == null) return;
-        File aristas = vista.elegirCSV("2 de 2  ·  Selecciona el CSV de aristas", nodos.getParentFile());
+        File aristas = vista.elegirCSV("2 de 2 · Selecciona el CSV de aristas", nodos.getParentFile());
         if (aristas == null) return;
         if (nodos.equals(aristas)) {
             vista.error("Selecciona dos archivos distintos.");
@@ -55,6 +57,7 @@ final class ControladorMenu {
         cargarCSV(nodos, aristas);
     }
 
+    /** Carga la red y actualiza las tablas y opciones de recorrido. */
     private void cargarCSV(File nodos, File aristas) {
         actualizar(() -> DatosRed.cargar(nodos, aristas), () -> {
             vista.archivos.setText(nodos.getName() + "   /   " + aristas.getName());
@@ -67,6 +70,7 @@ final class ControladorMenu {
         });
     }
 
+    /** Cierra o reabre la ruta seleccionada y reconstruye la red. */
     private void cambiarRuta() {
         int fila = vista.rutas.getSelectedRow();
         if (fila < 0) return;
@@ -75,21 +79,22 @@ final class ControladorMenu {
                 () -> vista.rutas.setRowSelectionInterval(fila, fila));
     }
 
+    /** Ajusta el texto del botón según el estado de la ruta seleccionada. */
     private void actualizarBoton() {
         int fila = vista.rutas.getSelectedRow();
         boolean elegida = datos != null && fila >= 0 && fila < datos.rutas.size();
         vista.cambiar.setEnabled(elegida && vista.cargar.isEnabled());
         if (!elegida) {
-            vista.cambiar.setText("Selecciona una ruta");
+            vista.cambiar.setText("Cerrar ruta");
             return;
         }
         boolean abierta = datos.rutas.get(fila).isActiva();
         vista.cambiar.setText(abierta ? "Cerrar ruta" : "Reabrir ruta");
-        vista.cambiar.setBackground(abierta ? ROJO : VERDE);
     }
 
     // La lectura y la reconstrucción se hacen en segundo plano. Si fallan,
     // la ventana mantiene los datos anteriores y permite volver a intentar.
+    /** Ejecuta una actualización en segundo plano para no bloquear la ventana. */
     private void actualizar(Callable<DatosRed> tarea, Runnable alTerminar) {
         vista.cargar.setEnabled(false);
         vista.cambiar.setEnabled(false);
@@ -128,7 +133,8 @@ final class ControladorMenu {
         }.execute();
     }
 
-    // Llamadas a los algoritmos del equipo.
+    // Llamadas a los algoritmos del proyecto.
+    /** Calcula y presenta el árbol o bosque de expansión mínima. */
     private void calcularMST() {
         if (datos == null) return;
         boolean todos = vista.alcance.getSelectedIndex() == 1;
@@ -143,17 +149,19 @@ final class ControladorMenu {
         mostrarMST(resultado, nodos.size(), inicio, kruskal);
     }
 
+    /** Registra los recorridos que Main conecta con la interfaz. */
     void conectarRecorridos(MenuGrafico.BFS bfs, MenuGrafico.DFS dfs) {
         this.bfs = bfs;
         this.dfs = dfs;
         vista.verBfs.setEnabled(bfs != null);
         vista.verDfs.setEnabled(dfs != null);
-        if (bfs == null && dfs == null) vista.aviso.setText("BFS y DFS están pendientes de integración.");
-        else if (bfs == null) vista.aviso.setText("BFS está pendiente de integración.");
-        else if (dfs == null) vista.aviso.setText("DFS está pendiente de integración.");
-        else vista.aviso.setText("DFS utiliza solo el origen.");
+        if (bfs == null && dfs == null) vista.aviso.setText("BFS y DFS aún no están conectados.");
+        else if (bfs == null) vista.aviso.setText("BFS aún no está conectado.");
+        else if (dfs == null) vista.aviso.setText("DFS aún no está conectado.");
+        else vista.aviso.setText("Nota: DFS usa únicamente el nodo de origen.");
     }
 
+    /** Ejecuta el recorrido elegido y presenta su resultado. */
     private void recorrer(boolean enAnchura) {
         String desde = (String) vista.origen.getSelectedItem();
         String hasta = (String) vista.destino.getSelectedItem();
@@ -168,8 +176,9 @@ final class ControladorMenu {
     }
 
     // Actualización de tablas y resultados.
+    /** Llena la tabla con los nodos y sus destinos activos. */
     private void mostrarLista(Grafo g) {
-        DefaultTableModel vecinos = modelo("Origen", "Nombre", "Tipo", "Destinos  (costo · capacidad)");
+        DefaultTableModel vecinos = modelo("Origen", "Nombre", "Tipo", "Destinos (costo · capacidad)");
         for (Nodo n : g.getNodos().values()) {
             StringJoiner salidas = new StringJoiner("     ");
             for (Arista a : g.obtenerVecinos(n.getId())) {
@@ -183,6 +192,7 @@ final class ControladorMenu {
         ajustarAnchos(vista.lista, 80, 225, 140, 360);
     }
 
+    /** Llena la matriz de costos y representa como ∞ las rutas inexistentes. */
     private void mostrarMatriz(Grafo g) {
         List<String> ids = g.getIdsOrdenados();
         DefaultTableModel costos = modelo("Origen");
@@ -200,6 +210,7 @@ final class ControladorMenu {
         for (int j = 0; j < vista.matriz.getColumnCount(); j++) vista.matriz.getColumnModel().getColumn(j).setMinWidth(80);
     }
 
+    /** Muestra todas las rutas, incluidas las que se encuentran cerradas. */
     private void mostrarRutas(DatosRed datos) {
         DefaultTableModel tramos = modelo("Origen", "Destino", "Costo", "Capacidad", "Estado");
         int abiertas = 0;
@@ -213,6 +224,7 @@ final class ControladorMenu {
         ajustarAnchos(vista.rutas, 70, 75, 65, 95, 75);
     }
 
+    /** Informa que el alcance elegido no contiene nodos para calcular el MST. */
     private void sinNodosMST() {
         vista.arbol.setModel(modelo("Extremo A", "Extremo B", "Costo"));
         vista.costo.setForeground(GRIS);
@@ -220,6 +232,7 @@ final class ControladorMenu {
         vista.estado.setText("Selecciona todos los nodos para ampliar el alcance.");
     }
 
+    /** Presenta las aristas elegidas, el costo y la conectividad resultante. */
     private void mostrarMST(ResultadoMST<String> resultado, int nodos, String inicio, boolean kruskal) {
         DefaultTableModel seleccion = modelo("Extremo A", "Extremo B", "Costo");
         vista.arbol.setModel(seleccion);
@@ -228,22 +241,24 @@ final class ControladorMenu {
         }
         boolean conexa = resultado.isEsConexo();
         vista.costo.setForeground(conexa ? VERDE : ROJO);
-        vista.costo.setText((conexa ? "Costo mínimo   " : "Costo parcial   ") + numero.format(resultado.getCostoTotal()));
+        vista.costo.setText((conexa ? "Costo mínimo: " : "Costo parcial: ") + numero.format(resultado.getCostoTotal()));
         if (conexa) {
-            vista.estado.setText("Red conexa   ·   " + nodos + (nodos == 1 ? " nodo" : " nodos")
-                    + "   ·   " + seleccion.getRowCount() + (seleccion.getRowCount() == 1 ? " arista" : " aristas"));
+            vista.estado.setText("Red conexa · " + nodos + (nodos == 1 ? " nodo" : " nodos")
+                    + " · " + seleccion.getRowCount() + (seleccion.getRowCount() == 1 ? " arista" : " aristas"));
         } else {
             vista.estado.setText(kruskal ? "Red desconectada. Se muestra el bosque mínimo."
                     : "Red desconectada. Solo se muestra la componente de " + inicio + ".");
         }
     }
 
+    /** Crea un modelo de tabla de solo lectura con las columnas indicadas. */
     private static DefaultTableModel modelo(String... columnas) {
         return new DefaultTableModel(columnas, 0) {
             @Override public boolean isCellEditable(int fila, int columna) { return false; }
         };
     }
 
+    /** Define anchos preferidos para las columnas de una tabla. */
     private static void ajustarAnchos(JTable tabla, int... anchos) {
         for (int i = 0; i < anchos.length; i++) tabla.getColumnModel().getColumn(i).setPreferredWidth(anchos[i]);
     }

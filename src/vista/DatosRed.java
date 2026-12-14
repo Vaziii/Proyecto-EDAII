@@ -23,6 +23,7 @@ final class DatosRed {
     final Grafo grafo = new Grafo();
     final List<Arista> rutas;
 
+    /** Valida los datos y crea el grafo a partir de las rutas abiertas. */
     private DatosRed(Iterable<Nodo> nodos, List<Arista> rutas) {
         this.rutas = rutas;
         for (Nodo n : nodos) {
@@ -45,6 +46,7 @@ final class DatosRed {
         }
     }
 
+    /** Carga los dos CSV y construye una red lista para la interfaz. */
     static DatosRed cargar(File nodos, File aristas) throws IOException {
         return new DatosRed(LectorArchivos.leerNodos(nodos.getPath()),
                 LectorArchivos.leerAristas(aristas.getPath()));
@@ -52,6 +54,7 @@ final class DatosRed {
 
     // Grafo no recalcula la matriz al modificar el atributo activa.
     // Reconstruir con la API del modelo también permite reabrir una ruta.
+    /** Devuelve una red nueva con el estado de la ruta seleccionada invertido. */
     DatosRed cambiarRuta(int fila) {
         List<Arista> copia = new ArrayList<>(rutas);
         Arista a = rutas.get(fila);
@@ -61,6 +64,7 @@ final class DatosRed {
     }
 
     // Por defecto la red troncal incluye bodegas y centros.
+    /** Selecciona los vértices del MST según el alcance elegido en la vista. */
     Set<String> nodosMST(boolean todos) {
         Set<String> vertices = new LinkedHashSet<>();
         for (Nodo nodo : grafo.getNodos().values()) {
@@ -72,8 +76,8 @@ final class DatosRed {
         return vertices;
     }
 
-    // Convertimos las rutas al formato de GestorMST, como ya se implementó
-    // Kruskal y Prim, lo unico que se hace es indicar cuál ejecutar.
+    // Convierte las rutas del modelo al formato que reciben Kruskal y Prim.
+    /** Calcula el árbol o bosque mínimo con las rutas abiertas del alcance elegido. */
     ResultadoMST<String> calcularMST(Set<String> vertices, boolean usarKruskal) {
         List<AristaMST<String>> enlaces = new ArrayList<>();
         for (Arista a : rutas) {
@@ -84,7 +88,4 @@ final class DatosRed {
         GestorMST<String> gestor = new GestorMST<>(vertices, enlaces);
         return gestor.recalcular(usarKruskal);
     }
-
-
-    //Nota: Aqui se debe agregar los metedos de BFS
 }

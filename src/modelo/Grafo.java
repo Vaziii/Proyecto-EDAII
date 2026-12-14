@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/** Mantiene los nodos de la red y sus representaciones de adyacencia. */
 public class Grafo {
     private Map<String, Nodo> nodos;
     private Map<String, List<Arista>> listaAdyacencia;
@@ -13,6 +14,7 @@ public class Grafo {
     private List<String> idsOrdenados;
     private double[][] matrizCostos;
 
+    /** Inicializa un grafo vacío con una matriz de costos vacía. */
     public Grafo() {
         this.nodos = new LinkedHashMap<>();
         this.listaAdyacencia = new LinkedHashMap<>();
@@ -21,6 +23,7 @@ public class Grafo {
         this.matrizCostos = new double[0][0];
     }
 
+    /** Agrega un nodo nuevo y conserva el orden de inserción en la matriz. */
     public void agregarNodo(Nodo nodo) {
         if (nodo == null || nodos.containsKey(nodo.getId())) {
             return;
@@ -33,6 +36,7 @@ public class Grafo {
         redimensionarMatriz();
     }
 
+    /** Amplía la matriz al agregar un nodo y marca como infinitos los tramos ausentes. */
     private void redimensionarMatriz() {
         int n = idsOrdenados.size();
         double[][] nuevaMatriz = new double[n][n];
@@ -49,6 +53,7 @@ public class Grafo {
         this.matrizCostos = nuevaMatriz;
     }
 
+    /** Agrega una ruta válida a la lista y actualiza su costo mínimo en la matriz. */
     public void agregarArista(Arista arista) {
         if (arista == null) {
             return;
@@ -66,30 +71,37 @@ public class Grafo {
         }
     }
 
+    /** Devuelve el mapa de nodos indexado por identificador. */
     public Map<String, Nodo> getNodos() {
         return nodos;
     }
 
+    /** Busca y devuelve el nodo asociado al identificador. */
     public Nodo obtenerNodo(String id) {
         return nodos.get(id);
     }
 
+    /** Devuelve las rutas que salen del nodo indicado. */
     public List<Arista> obtenerVecinos(String idNodo) {
         return listaAdyacencia.getOrDefault(idNodo, new ArrayList<>());
     }
 
+    /** Devuelve las rutas salientes de cada nodo. */
     public Map<String, List<Arista>> getListaAdyacencia() {
         return listaAdyacencia;
     }
 
+    /** Devuelve los identificadores en el orden en que se agregaron. */
     public List<String> getIdsOrdenados() {
         return idsOrdenados;
     }
 
+    /** Devuelve la matriz de costos; infinito representa que no hay ruta directa. */
     public double[][] getMatrizCostos() {
         return matrizCostos;
     }
 
+    /** Construye una representación legible de las rutas salientes. */
     public String obtenerListaAdyacenciaTexto() {
         StringBuilder sb = new StringBuilder("=== LISTA DE ADYACENCIA ===\n");
         for (Map.Entry<String, List<Arista>> entry : listaAdyacencia.entrySet()) {
@@ -114,6 +126,7 @@ public class Grafo {
         return sb.toString();
     }
 
+    /** Construye una representación legible de la matriz de costos. */
     public String obtenerMatrizAdyacenciaTexto() {
         int n = idsOrdenados.size();
         StringBuilder sb = new StringBuilder("=== MATRIZ DE ADYACENCIA (COSTO/DISTANCIA) ===\n");

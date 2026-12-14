@@ -3,261 +3,263 @@ package vista;
 import modelo.Grafo;
 
 import javax.swing.*;
-import javax.swing.table.DefaultTableCellRenderer;
+import javax.swing.border.EmptyBorder;
 import javax.swing.filechooser.FileNameExtensionFilter;
+import javax.swing.table.DefaultTableCellRenderer;
 import java.awt.*;
 import java.io.File;
 
-/** Ventana principal. Organiza las pantallas y expone el punto de entrada. */
+/** Ventana Swing para cargar la red y consultar sus rutas y algoritmos. */
 public final class MenuGrafico extends JPanel {
     private static final long serialVersionUID = 1L;
     private final transient ControladorMenu controlador;
 
-    static final Color AZUL = new Color(21, 42, 67);
-    static final Color VERDE = new Color(0, 112, 106);
-    static final Color ROJO = new Color(169, 57, 43);
-    static final Color FONDO = new Color(241, 245, 249);
-    static final Color GRIS = new Color(76, 96, 116);
+    static final Color AZUL = new Color(45, 45, 45);
+    static final Color VERDE = new Color(46, 125, 50);
+    static final Color ROJO = new Color(178, 59, 59);
+    static final Color FONDO = UIManager.getColor("Panel.background");
+    static final Color GRIS = new Color(90, 90, 90);
     static final Color BLANCO = Color.WHITE;
-    static final Color MENTA = new Color(112, 238, 206);
 
-    // Main puede proporcionar estos dos métodos sin cambiar la vista.
+    /** Adaptador que permite conectar BFS sin acoplar el algoritmo a la vista. */
     @FunctionalInterface
     public interface BFS {
         String ejecutar(Grafo grafo, String origen, String destino);
     }
 
+    /** Adaptador que permite conectar DFS sin acoplar el algoritmo a la vista. */
     @FunctionalInterface
     public interface DFS {
         String ejecutar(Grafo grafo, String origen);
     }
 
-    // Componentes que usa el controlador.
-    final JLabel archivos = texto("Selecciona los archivos de nodos y aristas", 13, BLANCO);
-    final JLabel resumen = texto("Sin datos", 14, GRIS);
-    final JButton cargar = boton("Cargar CSV", MENTA, AZUL);
-    private final CardLayout tarjetas = new CardLayout();
-    private final JPanel contenido = new JPanel(tarjetas);
-    private final JPanel navegacion = fila();
+    final JLabel archivos = new JLabel("Ningún archivo cargado");
+    final JLabel resumen = new JLabel("Sin datos");
+    final JButton cargar = new JButton("Cargar archivos CSV...");
+    private final JTabbedPane pestanas = new JTabbedPane();
     final JTable lista = tabla();
     final JTable matriz = tabla();
     final JTable rutas = tabla();
     final JTable arbol = tabla();
     final JComboBox<String> origen = new JComboBox<>();
     final JComboBox<String> destino = new JComboBox<>();
-    final JButton verBfs = boton("Ejecutar BFS", VERDE, BLANCO);
-    final JButton verDfs = boton("Ejecutar DFS", AZUL, BLANCO);
+    final JButton verBfs = new JButton("Ejecutar BFS");
+    final JButton verDfs = new JButton("Ejecutar DFS");
     final JTextArea salida = new JTextArea();
-    final JLabel aviso = texto("", 13, GRIS);
+    final JLabel aviso = new JLabel(" ");
     final JComboBox<String> metodo = new JComboBox<>(new String[]{"Kruskal", "Prim"});
     final JComboBox<String> alcance = new JComboBox<>(new String[]{"Bodegas y centros", "Todos los nodos"});
-    final JButton cambiar = boton("Cerrar ruta", ROJO, BLANCO);
-    final JLabel costo = titulo("", 20);
-    final JLabel estado = texto("", 13, GRIS);
-    final JButton calcular = boton("Calcular MST", VERDE, BLANCO);
+    final JButton cambiar = new JButton("Cerrar ruta");
+    final JLabel costo = new JLabel(" ");
+    final JLabel estado = new JLabel(" ");
+    final JButton calcular = new JButton("Calcular MST");
 
     public MenuGrafico() {
-        super(new BorderLayout());
-        setBackground(FONDO);
-        JPanel cabecera = panel(AZUL, 16);
-        cabecera.add(bloque(texto("Red logística", 25, BLANCO), archivos), BorderLayout.CENTER);
-        JPanel acciones = new JPanel(new GridBagLayout());
-        acciones.setOpaque(false);
+        super(new BorderLayout(10, 10));
+        setBorder(new EmptyBorder(10, 10, 10, 10));
+
+        JPanel cabecera = new JPanel(new BorderLayout(10, 10));
+        JPanel info = new JPanel(new GridLayout(0, 1, 2, 2));
+        JLabel titulo = new JLabel("Red logística");
+        titulo.setFont(titulo.getFont().deriveFont(Font.BOLD, 18f));
+        archivos.setForeground(GRIS);
+        resumen.setForeground(GRIS);
+        info.add(titulo);
+        info.add(archivos);
+        cabecera.add(info, BorderLayout.CENTER);
+
+        JPanel acciones = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         acciones.add(cargar);
         cabecera.add(acciones, BorderLayout.EAST);
         add(cabecera, BorderLayout.NORTH);
 
-        JPanel cuerpo = panel(FONDO, 18);
-        JPanel barra = panel(FONDO, 0);
-        barra.add(navegacion, BorderLayout.WEST);
-        barra.add(resumen, BorderLayout.EAST);
-        cuerpo.add(barra, BorderLayout.NORTH);
-        cuerpo.add(contenido, BorderLayout.CENTER);
-        add(cuerpo, BorderLayout.CENTER);
+        pestanas.addTab("Inicio", panelInicio());
+        pestanas.addTab("Lista de adyacencia", seccion("Rutas activas por origen. Cada destino muestra su costo y capacidad.", lista));
+        pestanas.addTab("Matriz de adyacencia", seccion("Filas = origen, columnas = destino. \"∞\" indica que no hay ruta directa activa.", matriz));
+        pestanas.addTab("BFS y DFS", panelRecorridos());
+        pestanas.addTab("MST y cierres", panelMst());
+        pestanas.setEnabledAt(1, false);
+        pestanas.setEnabledAt(2, false);
+        pestanas.setEnabledAt(3, false);
+        pestanas.setEnabledAt(4, false);
+        add(pestanas, BorderLayout.CENTER);
 
-        JPanel inicio = new JPanel(new GridBagLayout());
-        inicio.setBackground(BLANCO);
-        inicio.add(bloque(titulo("Carga una red para comenzar", 23),
-                texto("Pulsa «Cargar CSV» y elige primero los nodos y luego las aristas.", 15, GRIS)));
-        contenido.add(inicio, "Inicio");
-        agregarVista("Lista", seccion("Lista de adyacencia",
-                "Rutas activas por origen. Cada destino muestra su costo y capacidad.", lista));
-        agregarVista("Matriz", seccion("Matriz de adyacencia",
-                "Filas de origen y columnas de destino. El símbolo ∞ indica que no hay ruta directa activa.", matriz));
-        agregarVista("BFS y DFS", panelRecorridos());
-        agregarVista("MST y cierres", panelMst());
+        JPanel pie = new JPanel(new BorderLayout());
+        pie.add(resumen, BorderLayout.WEST);
+        add(pie, BorderLayout.SOUTH);
+
+        configurarCampos();
         controlador = new ControladorMenu(this);
     }
 
-    /** Se puede invocar desde Main o ejecutar la vista directamente desde el IDE. */
+    /** Crea la ventana de escritorio que contiene este panel. */
     public void mostrar() {
-        JFrame ventana = new JFrame("Red logística | EDA II");
+        JFrame ventana = new JFrame("Red logística - EDA II");
         ventana.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         ventana.setContentPane(this);
-        ventana.setMinimumSize(new Dimension(910, 590));
-        ventana.setSize(1100, 685);
+        ventana.setMinimumSize(new Dimension(900, 580));
+        ventana.setSize(1080, 700);
         ventana.setLocationRelativeTo(null);
         ventana.setVisible(true);
     }
 
+    /** Permite iniciar la interfaz directamente desde el IDE. */
     public static void main(String[] args) {
-        SwingUtilities.invokeLater(() -> new MenuGrafico().mostrar());
-    }
-
-    private void agregarVista(String nombre, JPanel vista) {
-        contenido.add(vista, nombre);
-        JButton opcion = boton(nombre, BLANCO, AZUL);
-        opcion.addActionListener(e -> {
-            tarjetas.show(contenido, nombre);
-            for (Component c : navegacion.getComponents()) {
-                boolean elegida = ((JButton) c).getText().equals(nombre);
-                c.setBackground(elegida ? AZUL : BLANCO);
-                c.setForeground(elegida ? BLANCO : AZUL);
-            }
+        SwingUtilities.invokeLater(() -> {
+            MenuGrafico menu = new MenuGrafico();
+            menu.conectarRecorridos(IntegracionRecorridos::ejecutarBfs, IntegracionRecorridos::ejecutarDfs);
+            menu.mostrar();
         });
-        opcion.setEnabled(false);
-        navegacion.add(opcion);
     }
 
-    private JPanel panelRecorridos() {
-        JPanel panel = panel(BLANCO, 18);
-        JPanel opciones = fila(texto("Origen", 14, AZUL), origen,
-                texto("Destino de BFS", 14, AZUL), destino, verBfs, verDfs);
-        panel.add(bloque(titulo("Recorridos de la red", 21), opciones), BorderLayout.NORTH);
+    /** Ajusta la presentación de los campos de texto y etiquetas de estado. */
+    private void configurarCampos() {
         salida.setEditable(false);
-        salida.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 15));
-        salida.setMargin(new Insets(12, 12, 12, 12));
-        salida.setForeground(AZUL);
+        salida.setLineWrap(true);
+        salida.setWrapStyleWord(true);
+        salida.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
+        salida.setMargin(new Insets(8, 8, 8, 8));
+        aviso.setForeground(GRIS);
+        costo.setFont(costo.getFont().deriveFont(Font.BOLD));
+        estado.setForeground(GRIS);
+    }
+
+    /** Muestra las instrucciones para seleccionar los archivos CSV. */
+    private JPanel panelInicio() {
+        JPanel panel = new JPanel(new GridBagLayout());
+        JPanel caja = new JPanel(new GridLayout(0, 1, 6, 6));
+        caja.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(new Color(210, 210, 210)),
+                new EmptyBorder(20, 24, 20, 24)));
+        JLabel t = new JLabel("Carga una red para comenzar");
+        t.setFont(t.getFont().deriveFont(Font.BOLD, 16f));
+        caja.add(t);
+        caja.add(new JLabel("1. Pulsa \"Cargar archivos CSV...\"."));
+        caja.add(new JLabel("2. Selecciona primero el archivo de nodos."));
+        caja.add(new JLabel("3. Selecciona después el archivo de aristas."));
+        panel.add(caja);
+        return panel;
+    }
+
+    /** Organiza los controles y el resultado de los recorridos BFS y DFS. */
+    private JPanel panelRecorridos() {
+        JPanel panel = new JPanel(new BorderLayout(10, 10));
+        panel.setBorder(new EmptyBorder(10, 10, 10, 10));
+
+        JPanel opciones = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
+        opciones.add(new JLabel("Origen:"));
+        opciones.add(origen);
+        opciones.add(new JLabel("Destino (BFS):"));
+        opciones.add(destino);
+        opciones.add(verBfs);
+        opciones.add(verDfs);
+
+        panel.add(opciones, BorderLayout.NORTH);
         panel.add(new JScrollPane(salida), BorderLayout.CENTER);
         panel.add(aviso, BorderLayout.SOUTH);
         return panel;
     }
 
+    /** Organiza las opciones del MST, las rutas y el árbol resultante. */
     private JPanel panelMst() {
-        JPanel panel = panel(FONDO, 0);
-        JPanel opciones = fila(texto("Algoritmo", 14, AZUL), metodo, texto("Alcance", 14, AZUL), alcance,
-                calcular);
+        JPanel panel = new JPanel(new BorderLayout(10, 10));
+        panel.setBorder(new EmptyBorder(10, 10, 10, 10));
+
+        JPanel opciones = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
+        opciones.add(new JLabel("Algoritmo:"));
+        opciones.add(metodo);
+        opciones.add(new JLabel("Alcance:"));
+        opciones.add(alcance);
+        opciones.add(calcular);
         panel.add(opciones, BorderLayout.NORTH);
-        JPanel columnas = new JPanel(new GridLayout(1, 2, 14, 0));
-        columnas.setOpaque(false);
-        JPanel izquierda = seccion("Rutas dirigidas", "Selecciona una fila para cerrar o reabrir ese tramo.", rutas);
-        izquierda.add(cambiar, BorderLayout.SOUTH);
-        JPanel derecha = seccion("Red troncal", "El MST trata las rutas abiertas como no dirigidas.", arbol);
-        derecha.add(bloque(costo, estado), BorderLayout.SOUTH);
-        columnas.add(izquierda);
-        columnas.add(derecha);
+
+        JPanel columnas = new JPanel(new GridLayout(1, 2, 10, 0));
+        columnas.add(seccionConAccion("Selecciona una fila para cerrar o reabrir ese tramo.", rutas, cambiar));
+        columnas.add(seccionMst());
         panel.add(columnas, BorderLayout.CENTER);
         return panel;
     }
 
+    /** Habilita las pestañas de datos después de cargar una red válida. */
     void habilitarVistas() {
-        for (Component c : navegacion.getComponents()) c.setEnabled(true);
-        ((JButton) navegacion.getComponent(0)).doClick(0);
+        for (int i = 1; i < pestanas.getTabCount(); i++) pestanas.setEnabledAt(i, true);
+        pestanas.setSelectedIndex(1);
     }
 
-    // El controlador solicita los archivos y recibe null si se cancela la carga.
+    /** Abre el selector de CSV y devuelve null si se cancela la selección. */
     File elegirCSV(String titulo, File carpeta) {
         JFileChooser selector = new JFileChooser(carpeta);
-        selector.setFileFilter(new FileNameExtensionFilter("Archivos CSV", "csv"));
+        selector.setFileFilter(new FileNameExtensionFilter("Archivos CSV (*.csv)", "csv"));
         selector.setDialogTitle(titulo);
         if (selector.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return null;
         return selector.getSelectedFile();
     }
 
+    /** Muestra un mensaje de error en la ventana. */
     void error(String mensaje) {
-        JOptionPane.showMessageDialog(this, mensaje, "Red logística", JOptionPane.ERROR_MESSAGE);
+        JOptionPane.showMessageDialog(this, mensaje, "Error", JOptionPane.ERROR_MESSAGE);
     }
 
-    /** Main puede conectar los métodos del equipo que devuelven el texto de cada recorrido. */
+    /** Conecta las funciones que ejecutan los recorridos elegidos en la vista. */
     public void conectarRecorridos(BFS bfs, DFS dfs) {
         controlador.conectarRecorridos(bfs, dfs);
     }
 
-    // Estilo de la ventana y componentes reutilizables.
-    private static JPanel panel(Color color, int margen) {
-        JPanel panel = new JPanel(new BorderLayout(12, 12));
-        panel.setBackground(color);
-        panel.setBorder(BorderFactory.createEmptyBorder(margen, margen, margen, margen));
+    /** Crea una sección con una descripción y una tabla de datos. */
+    private static JPanel seccion(String detalle, JTable tabla) {
+        JPanel panel = new JPanel(new BorderLayout(6, 6));
+        panel.setBorder(new EmptyBorder(10, 10, 10, 10));
+        JLabel d = new JLabel(detalle);
+        d.setForeground(GRIS);
+        panel.add(d, BorderLayout.NORTH);
+        panel.add(new JScrollPane(tabla), BorderLayout.CENTER);
         return panel;
     }
 
-    private static JPanel fila(Component... componentes) {
-        JPanel fila = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 2));
-        fila.setOpaque(false);
-        for (Component c : componentes) fila.add(c);
-        return fila;
-    }
-
-    private static JPanel bloque(Component arriba, Component abajo) {
-        JPanel panel = new JPanel(new BorderLayout(0, 7));
-        panel.setOpaque(false);
-        panel.add(arriba, BorderLayout.NORTH);
-        panel.add(abajo, BorderLayout.CENTER);
+    /** Crea una sección de tabla con un botón de acción en la parte inferior. */
+    private static JPanel seccionConAccion(String detalle, JTable tabla, JButton accion) {
+        JPanel panel = seccion(detalle, tabla);
+        JPanel sur = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        sur.add(accion);
+        panel.add(sur, BorderLayout.SOUTH);
         return panel;
     }
 
-    private static JLabel texto(String valor, int tamano, Color color) {
-        JLabel etiqueta = new JLabel(valor);
-        etiqueta.setForeground(color);
-        etiqueta.setFont(new Font(Font.SANS_SERIF, tamano >= 18 ? Font.BOLD : Font.PLAIN, tamano));
-        return etiqueta;
-    }
-
-    private static JLabel titulo(String valor, int tamano) {
-        return texto(valor, tamano, AZUL);
-    }
-
-    private static JButton boton(String nombre, Color fondo, Color letra) {
-        JButton boton = new JButton(nombre);
-        boton.setBackground(fondo);
-        boton.setForeground(letra);
-        boton.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 14));
-        boton.setBorder(BorderFactory.createEmptyBorder(10, 16, 10, 16));
-        boton.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        return boton;
-    }
-
-    private static JPanel seccion(String nombre, String detalle, JTable tabla) {
-        JPanel panel = panel(BLANCO, 16);
-        panel.add(bloque(titulo(nombre, 20), texto(detalle, 13, GRIS)), BorderLayout.NORTH);
-        JScrollPane scroll = new JScrollPane(tabla);
-        scroll.setColumnHeaderView(tabla.getTableHeader());
-        scroll.setBorder(BorderFactory.createLineBorder(FONDO));
-        scroll.getViewport().setBackground(BLANCO);
-        panel.add(scroll, BorderLayout.CENTER);
+    /** Presenta las aristas seleccionadas y el estado del árbol de expansión. */
+    private JPanel seccionMst() {
+        JPanel panel = seccion("El MST trata las rutas abiertas como no dirigidas.", arbol);
+        JPanel sur = new JPanel(new GridLayout(0, 1, 2, 2));
+        sur.setBorder(new EmptyBorder(6, 0, 0, 0));
+        sur.add(costo);
+        sur.add(estado);
+        panel.add(sur, BorderLayout.SOUTH);
         return panel;
     }
 
+    /** Crea una tabla no editable para mostrar información de la red. */
     private static JTable tabla() {
         JTable tabla = new JTable() {
-            @Override public boolean getScrollableTracksViewportWidth() {
+            @Override
+            public boolean getScrollableTracksViewportWidth() {
                 return getParent() != null && getPreferredSize().width < getParent().getWidth();
             }
         };
         tabla.setAutoResizeMode(JTable.AUTO_RESIZE_SUBSEQUENT_COLUMNS);
-        tabla.setRowHeight(31);
-        tabla.setShowGrid(false);
-        tabla.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 14));
+        tabla.setRowHeight(24);
+        tabla.setFillsViewportHeight(true);
         tabla.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         tabla.getTableHeader().setReorderingAllowed(false);
-        JLabel encabezado = texto("", 13, BLANCO);
-        encabezado.setOpaque(true);
-        encabezado.setBorder(BorderFactory.createEmptyBorder(7, 0, 7, 0));
-        encabezado.setFont(encabezado.getFont().deriveFont(Font.BOLD));
-        encabezado.setHorizontalAlignment(SwingConstants.CENTER);
-        encabezado.setBackground(AZUL);
-        tabla.getTableHeader().setDefaultRenderer((t, valor, elegido, foco, fila, columna) -> {
-            encabezado.setText(String.valueOf(valor));
-            return encabezado;
-        });
         tabla.setDefaultRenderer(Object.class, new DefaultTableCellRenderer() {
-            @Override public Component getTableCellRendererComponent(JTable t, Object valor,
-                    boolean elegida, boolean foco, int fila, int columna) {
+            @Override
+            public Component getTableCellRendererComponent(JTable t, Object valor, boolean elegida, boolean foco, int fila, int columna) {
                 super.getTableCellRendererComponent(t, valor, elegida, foco, fila, columna);
-                setHorizontalAlignment(CENTER);
-                setBackground(elegida ? new Color(206, 242, 235) : (fila % 2 == 0 ? BLANCO : FONDO));
-                setForeground("Cerrada".equals(valor) ? ROJO : "Abierta".equals(valor) ? VERDE : AZUL);
-                setToolTipText(String.valueOf(valor));
+                if (!elegida) {
+                    setBackground(fila % 2 == 0 ? Color.WHITE : new Color(248, 248, 248));
+                    setForeground(Color.BLACK);
+                }
+                if ("Cerrada".equals(valor)) setForeground(ROJO);
+                else if ("Abierta".equals(valor)) setForeground(new Color(31, 122, 31));
+                setToolTipText(valor == null ? null : String.valueOf(valor));
                 return this;
             }
         });

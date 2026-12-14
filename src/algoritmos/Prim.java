@@ -2,8 +2,10 @@ package algoritmos;
 
 import java.util.*;
 
+/** Calcula un árbol de expansión mínima a partir de un vértice inicial. */
 public class Prim {
 
+    /** Expande el árbol con la arista activa de menor peso disponible. */
     public static <T> ResultadoMST<T> calcularMST(Set<T> vertices, List<AristaMST<T>> aristas, T inicio) {
         if (vertices.isEmpty() || !vertices.contains(inicio)) {
             return new ResultadoMST<>(new ArrayList<>(), 0, false);

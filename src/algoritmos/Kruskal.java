@@ -2,8 +2,10 @@ package algoritmos;
 
 import java.util.*;
 
+/** Calcula árboles o bosques de expansión mínima con el algoritmo de Kruskal. */
 public class Kruskal {
 
+    /** Ordena las aristas por peso y une componentes sin formar ciclos. */
     public static <T> ResultadoMST<T> calcularMST(Set<T> vertices, List<AristaMST<T>> aristas) {
         List<AristaMST<T>> aristasActivas = new ArrayList<>();
         for (AristaMST<T> a : aristas) {
@@ -37,6 +39,7 @@ public class Kruskal {
         return new ResultadoMST<>(mst, costoTotal, esConexo);
     }
 
+    /** Busca la raíz del componente y comprime el camino para acelerar consultas. */
     private static <T> T encontrar(Map<T, T> padre, T nodo) {
         if (!padre.get(nodo).equals(nodo)) {
             padre.put(nodo, encontrar(padre, padre.get(nodo))); // Compresión de caminos

@@ -8,8 +8,10 @@ import java.util.List;
 import modelo.Arista;
 import modelo.Nodo;
 
+/** Lee los nodos y las rutas desde los archivos CSV del proyecto. */
 public class LectorArchivos {
 
+    /** Lee las filas de nodos e ignora la fila de encabezados del CSV. */
     public static List<Nodo> leerNodos(String rutaArchivo) throws IOException {
         List<Nodo> listaNodos = new ArrayList<>();
 
@@ -40,6 +42,7 @@ public class LectorArchivos {
         return listaNodos;
     }
 
+    /** Lee rutas, costos, capacidades y estados desde un archivo CSV. */
     public static List<Arista> leerAristas(String rutaArchivo) throws IOException {
         List<Arista> listaAristas = new ArrayList<>();
 

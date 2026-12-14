@@ -4,14 +4,18 @@ import java.util.*;
 import modelo.Arista;
 import modelo.Grafo;
 
+/** Implementa recorridos en profundidad, detección de ciclos y componentes conexos. */
 public class DFS {
 
+    /** Estados de visita que permiten reconocer retrocesos hacia un ancestro. */
     private enum Color { BLANCO, GRIS, NEGRO }
 
+    /** Indica si existe un ciclo dirigido formado por rutas activas. */
     public static boolean tieneCiclos(Grafo grafo) {
         return encontrarCiclo(grafo) != null;
     }
 
+    /** Devuelve un ciclo dirigido encontrado o null si no existe ninguno. */
     public static List<String> encontrarCiclo(Grafo grafo) {
         Map<String, Color> color = new HashMap<>();
         Map<String, String> padre = new HashMap<>();
@@ -30,6 +34,7 @@ public class DFS {
         return null;
     }
 
+    /** Explora rutas activas y reconstruye un ciclo al encontrar un nodo gris. */
     private static List<String> visitarCiclo(Grafo grafo, String actual,
             Map<String, Color> color, Map<String, String> padre) {
         color.put(actual, Color.GRIS);
@@ -67,6 +72,7 @@ public class DFS {
         return null;
     }
 
+    /** Agrupa los nodos en componentes, interpretando las rutas como no dirigidas. */
     public static List<List<String>> componentesConexos(Grafo grafo) {
         Map<String, List<String>> ady = construirAdyacenciaNoDirigida(grafo);
         Map<String, Boolean> visitados = new HashMap<>();
@@ -82,6 +88,7 @@ public class DFS {
         return componentes;
     }
 
+    /** Agrega al componente todos los nodos conectados con el nodo actual. */
     private static void visitarComponente(String actual, Map<String, List<String>> ady,
             Map<String, Boolean> visitados, List<String> componente) {
         visitados.put(actual, true);
@@ -93,15 +100,18 @@ public class DFS {
         }
     }
 
+    /** Devuelve cuántos componentes tiene la red. */
     public static int contarComponentes(Grafo grafo) {
         return componentesConexos(grafo).size();
     }
 
+    /** Indica si la red vacía o la red de un solo componente es conexa. */
     public static boolean esConexo(Grafo grafo) {
         return contarComponentes(grafo) <= 1;
     }
 
  
+    /** Devuelve el orden de visita DFS desde un nodo existente. */
     public static List<String> recorrerDesde(Grafo grafo, String origen) {
         List<String> orden = new ArrayList<>();
         if (grafo.obtenerNodo(origen) != null) {
@@ -110,6 +120,7 @@ public class DFS {
         return orden;
     }
 
+    /** Visita en profundidad los destinos activos del nodo actual. */
     private static void visitar(Grafo grafo, String actual, Map<String, Boolean> visitados, List<String> orden) {
         visitados.put(actual, true);
         orden.add(actual);
@@ -120,6 +131,7 @@ public class DFS {
         }
     }
 
+    /** Construye una adyacencia no dirigida a partir de las rutas activas. */
     static Map<String, List<String>> construirAdyacenciaNoDirigida(Grafo grafo) {
         Map<String, List<String>> ady = new LinkedHashMap<>();
         for (String id : grafo.getIdsOrdenados()) {

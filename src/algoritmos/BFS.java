@@ -5,8 +5,10 @@ import modelo.Arista;
 import modelo.Grafo;
 
 
+/** Recorre la red por niveles usando sus rutas activas y dirigidas. */
 public class BFS {
 
+    /** Devuelve la cantidad mínima de tramos activos desde el origen a cada nodo alcanzable. */
     public static Map<String, Integer> alcanceDesde(Grafo grafo, String origen) {
         Map<String, Integer> niveles = new LinkedHashMap<>();
         if (grafo.obtenerNodo(origen) == null) {
@@ -34,10 +36,12 @@ public class BFS {
         return niveles;
     }
 
+    /** Devuelve, en orden de visita, los nodos alcanzables desde el origen. */
     public static List<String> nodosAlcanzables(Grafo grafo, String origen) {
         return new ArrayList<>(alcanceDesde(grafo, origen).keySet());
     }
 
+    /** Devuelve los nodos de la red que no se alcanzan desde el origen. */
     public static List<String> nodosInalcanzables(Grafo grafo, String origen) {
         Map<String, Integer> alcanzados = alcanceDesde(grafo, origen);
         List<String> resultado = new ArrayList<>();
@@ -50,10 +54,12 @@ public class BFS {
     }
 
     
+    /** Indica si el origen alcanza todos los nodos siguiendo las rutas dirigidas. */
     public static boolean esConexaDesde(Grafo grafo, String origen) {
         return alcanceDesde(grafo, origen).size() == grafo.getNodos().size();
     }
 
+    /** Comprueba la conectividad global tratando cada ruta activa como no dirigida. */
     public static boolean esRedConexa(Grafo grafo) {
         if (grafo.getNodos().isEmpty()) {
             return true;

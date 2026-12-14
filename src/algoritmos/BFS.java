@@ -8,6 +8,7 @@ import modelo.Grafo;
 public class BFS {
 
     public static Map<String, Integer> alcanceDesde(Grafo grafo, String origen) {
+        Map<String, Integer> niveles = new LinkedHashMap<>();
         if (grafo.obtenerNodo(origen) == null) {
             return niveles;
         }

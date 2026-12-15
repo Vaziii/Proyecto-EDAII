@@ -39,6 +39,12 @@ public final class MenuGrafico extends JPanel {
     private final JTabbedPane pestanas = new JTabbedPane();
     final JTable lista = tabla();
     final JTable matriz = tabla();
+    final JTable tablaBfs = tabla();
+    final JTable tablaDfs = tabla();
+    final JTable tablaRegresion = tabla();
+    final JTable tablaPrim = tabla();
+    final JTable tablaKruskal = tabla();
+    final GrafoPanel grafoPanel = new GrafoPanel();
     final JTable rutas = tabla();
     final JTable arbol = tabla();
     final JComboBox<String> origen = new JComboBox<>();
@@ -74,14 +80,16 @@ public final class MenuGrafico extends JPanel {
         add(cabecera, BorderLayout.NORTH);
 
         pestanas.addTab("Inicio", panelInicio());
-        pestanas.addTab("Lista de adyacencia", seccion("Rutas activas por origen. Cada destino muestra su costo y capacidad.", lista));
-        pestanas.addTab("Matriz de adyacencia", seccion("Filas = origen, columnas = destino. \"∞\" indica que no hay ruta directa activa.", matriz));
+        pestanas.addTab("Lista de adyacencia", seccion("Cada fila muestra la secuencia de destinos activos y termina en NULL.", lista));
+        pestanas.addTab("Matriz de adyacencia", seccion("Matriz 0/1 dirigida: suma de fila = grado de salida; suma de columna = grado de entrada.", matriz));
+        pestanas.addTab("Vista del grafo", grafoPanel);
         pestanas.addTab("BFS y DFS", panelRecorridos());
         pestanas.addTab("MST y cierres", panelMst());
         pestanas.setEnabledAt(1, false);
         pestanas.setEnabledAt(2, false);
         pestanas.setEnabledAt(3, false);
         pestanas.setEnabledAt(4, false);
+        pestanas.setEnabledAt(5, false);
         add(pestanas, BorderLayout.CENTER);
 
         JPanel pie = new JPanel(new BorderLayout());
@@ -155,7 +163,14 @@ public final class MenuGrafico extends JPanel {
         opciones.add(verDfs);
 
         panel.add(opciones, BorderLayout.NORTH);
-        panel.add(new JScrollPane(salida), BorderLayout.CENTER);
+        JTabbedPane trazas = new JTabbedPane();
+        trazas.addTab("BFS · Cola", seccion("Frente de cola, descubrimientos y cola restante.", tablaBfs));
+        trazas.addTab("DFS · Pila", seccion("Nodo procesado, descubrimientos y pila restante (sale el último).", tablaDfs));
+        trazas.addTab("Regresión de caminos", seccion("Padre, distancia y camino reconstruido desde el origen.", tablaRegresion));
+        JSplitPane divisor = new JSplitPane(JSplitPane.VERTICAL_SPLIT, trazas, new JScrollPane(salida));
+        divisor.setResizeWeight(0.78);
+        divisor.setDividerLocation(0.78);
+        panel.add(divisor, BorderLayout.CENTER);
         panel.add(aviso, BorderLayout.SOUTH);
         return panel;
     }
@@ -226,14 +241,18 @@ public final class MenuGrafico extends JPanel {
     }
 
     /** Presenta las aristas seleccionadas y el estado del árbol de expansión. */
-    private JPanel seccionMst() {
-        JPanel panel = seccion("El MST trata las rutas abiertas como no dirigidas.", arbol);
+    private JTabbedPane seccionMst() {
+        JTabbedPane detalle = new JTabbedPane();
+        JPanel resultado = seccion("El MST trata las rutas abiertas como no dirigidas.", arbol);
         JPanel sur = new JPanel(new GridLayout(0, 1, 2, 2));
         sur.setBorder(new EmptyBorder(6, 0, 0, 0));
         sur.add(costo);
         sur.add(estado);
-        panel.add(sur, BorderLayout.SOUTH);
-        return panel;
+        resultado.add(sur, BorderLayout.SOUTH);
+        detalle.addTab("MST elegido", resultado);
+        detalle.addTab("Pasos Prim", seccion("Aristas candidatas, decisión, nodos conectados y costo acumulado.", tablaPrim));
+        detalle.addTab("Pasos Kruskal", seccion("Aristas ordenadas, decisión, componentes y costo acumulado.", tablaKruskal));
+        return detalle;
     }
 
     /** Crea una tabla no editable para mostrar información de la red. */

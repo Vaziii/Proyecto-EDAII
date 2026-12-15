@@ -7,6 +7,39 @@ import modelo.Grafo;
 /** Implementa recorridos en profundidad, detección de ciclos y componentes conexos. */
 public class DFS {
 
+    /** Ejecuta DFS con pila LIFO y registra las fronteras después de cada paso. */
+    public static ResultadoRecorrido trazar(Grafo grafo, String origen) {
+        List<PasoRecorrido> pasos = new ArrayList<>();
+        List<String> orden = new ArrayList<>();
+        Map<String, Integer> distancias = new LinkedHashMap<>();
+        Map<String, String> padres = new LinkedHashMap<>();
+        if (grafo.obtenerNodo(origen) == null) {
+            return new ResultadoRecorrido(pasos, orden, distancias, padres);
+        }
+
+        List<String> pila = new ArrayList<>();
+        pila.add(origen);
+        distancias.put(origen, 0);
+        while (!pila.isEmpty()) {
+            String actual = pila.remove(pila.size() - 1);
+            orden.add(actual);
+            List<String> descubiertos = new ArrayList<>();
+            for (Arista arista : grafo.obtenerVecinos(actual)) {
+                String vecino = arista.getDestino();
+                if (arista.isActiva() && !distancias.containsKey(vecino)) {
+                    distancias.put(vecino, distancias.get(actual) + 1);
+                    padres.put(vecino, actual);
+                    pila.add(vecino);
+                    descubiertos.add(vecino + " (dist. " + distancias.get(vecino) + ")");
+                }
+            }
+            String accion = descubiertos.isEmpty() ? "Descubrir: NULL"
+                    : "Descubrir: " + String.join(", ", descubiertos);
+            pasos.add(new PasoRecorrido(pasos.size() + 1, actual, accion, new ArrayList<>(pila)));
+        }
+        return new ResultadoRecorrido(pasos, orden, distancias, padres);
+    }
+
     /** Estados de visita que permiten reconocer retrocesos hacia un ancestro. */
     private enum Color { BLANCO, GRIS, NEGRO }
 

@@ -1,6 +1,11 @@
 package vista;
 
 import algoritmos.AristaMST;
+import algoritmos.BFS;
+import algoritmos.DFS;
+import algoritmos.PasoMST;
+import algoritmos.PasoRecorrido;
+import algoritmos.ResultadoRecorrido;
 import algoritmos.ResultadoMST;
 import modelo.Arista;
 import modelo.Grafo;
@@ -113,6 +118,7 @@ final class ControladorMenu {
                     mostrarLista(datos.grafo);
                     mostrarMatriz(datos.grafo);
                     mostrarRutas(datos);
+                    limpiarTrazas();
                     alTerminar.run();
                     vista.salida.setText("");
                     calcularMST();
@@ -144,7 +150,11 @@ final class ControladorMenu {
             sinNodosMST();
             return;
         }
-        ResultadoMST<String> resultado = datos.calcularMST(nodos, kruskal);
+        ResultadoMST<String> resultadoKruskal = datos.calcularMST(nodos, true);
+        ResultadoMST<String> resultadoPrim = datos.calcularMST(nodos, false);
+        mostrarTrazaMst(vista.tablaPrim, resultadoPrim);
+        mostrarTrazaMst(vista.tablaKruskal, resultadoKruskal);
+        ResultadoMST<String> resultado = kruskal ? resultadoKruskal : resultadoPrim;
         String inicio = nodos.iterator().next();
         mostrarMST(resultado, nodos.size(), inicio, kruskal);
     }
@@ -163,9 +173,14 @@ final class ControladorMenu {
 
     /** Ejecuta el recorrido elegido y presenta su resultado. */
     private void recorrer(boolean enAnchura) {
+        if (datos == null) return;
         String desde = (String) vista.origen.getSelectedItem();
         String hasta = (String) vista.destino.getSelectedItem();
         try {
+            ResultadoRecorrido traza = enAnchura
+                    ? BFS.trazar(datos.grafo, desde) : DFS.trazar(datos.grafo, desde);
+            mostrarTrazaRecorrido(enAnchura ? vista.tablaBfs : vista.tablaDfs, traza);
+            mostrarRegresion(traza);
             String resultado = enAnchura ? bfs.ejecutar(datos.grafo, desde, hasta) : dfs.ejecutar(datos.grafo, desde);
             vista.salida.setText(resultado == null || resultado.trim().isEmpty() ? "Sin resultados." : resultado);
             vista.salida.setCaretPosition(0);
@@ -178,36 +193,104 @@ final class ControladorMenu {
     // Actualización de tablas y resultados.
     /** Llena la tabla con los nodos y sus destinos activos. */
     private void mostrarLista(Grafo g) {
-        DefaultTableModel vecinos = modelo("Origen", "Nombre", "Tipo", "Destinos (costo · capacidad)");
+        DefaultTableModel vecinos = modelo("Nodo", "Nombre", "Tipo", "Secuencia de adyacencia");
         for (Nodo n : g.getNodos().values()) {
-            StringJoiner salidas = new StringJoiner("     ");
+            StringJoiner salidas = new StringJoiner(" → ");
+            salidas.add(n.getId());
             for (Arista a : g.obtenerVecinos(n.getId())) {
-                salidas.add(a.getDestino() + " (" + numero.format(a.getCostoDistancia())
-                        + " · " + numero.format(a.getCapacidadMax()) + ")");
+                if (a.isActiva()) salidas.add(a.getDestino());
             }
+            salidas.add("NULL");
             vecinos.addRow(new Object[]{n.getId(), n.getNombre().replace('_', ' '),
-                    n.getTipo().replace('_', ' '), salidas.setEmptyValue("Sin salidas").toString()});
+                    n.getTipo().replace('_', ' '), salidas.toString()});
         }
         vista.lista.setModel(vecinos);
-        ajustarAnchos(vista.lista, 80, 225, 140, 360);
+        ajustarAnchos(vista.lista, 80, 225, 140, 410);
     }
 
-    /** Llena la matriz de costos y representa como ∞ las rutas inexistentes. */
+    /** Llena la matriz binaria y agrega grados de salida y entrada. */
     private void mostrarMatriz(Grafo g) {
         List<String> ids = g.getIdsOrdenados();
+        java.util.Map<String, Integer> indice = new java.util.LinkedHashMap<>();
+        for (int i = 0; i < ids.size(); i++) indice.put(ids.get(i), i);
+        int[][] valores = new int[ids.size()][ids.size()];
+        int[] filas = new int[ids.size()];
+        int[] columnas = new int[ids.size()];
+        for (String id : ids) {
+            int i = indice.get(id);
+            for (Arista arista : g.obtenerVecinos(id)) {
+                if (!arista.isActiva()) continue;
+                Integer j = indice.get(arista.getDestino());
+                if (j != null) valores[i][j] = 1;
+            }
+        }
         DefaultTableModel costos = modelo("Origen");
         for (String id : ids) costos.addColumn(id);
-        double[][] valores = g.getMatrizCostos();
+        costos.addColumn("Σ fila · salida");
         for (int i = 0; i < ids.size(); i++) {
-            Object[] fila = new Object[ids.size() + 1];
+            Object[] fila = new Object[ids.size() + 2];
             fila[0] = ids.get(i);
             for (int j = 0; j < ids.size(); j++) {
-                fila[j + 1] = Double.isInfinite(valores[i][j]) ? "∞" : numero.format(valores[i][j]);
+                fila[j + 1] = valores[i][j];
+                filas[i] += valores[i][j];
+                columnas[j] += valores[i][j];
             }
+            fila[ids.size() + 1] = filas[i];
             costos.addRow(fila);
         }
+        Object[] totales = new Object[ids.size() + 2];
+        totales[0] = "Σ columna · entrada";
+        int totalAristas = 0;
+        for (int j = 0; j < ids.size(); j++) {
+            totales[j + 1] = columnas[j];
+            totalAristas += columnas[j];
+        }
+        totales[ids.size() + 1] = totalAristas;
+        costos.addRow(totales);
         vista.matriz.setModel(costos);
         for (int j = 0; j < vista.matriz.getColumnCount(); j++) vista.matriz.getColumnModel().getColumn(j).setMinWidth(80);
+    }
+
+    private void mostrarTrazaRecorrido(JTable tabla, ResultadoRecorrido resultado) {
+        DefaultTableModel pasos = modelo("Paso", "FO · procesado", "Acción", "FI · frontera restante");
+        for (PasoRecorrido paso : resultado.getPasos()) {
+            pasos.addRow(new Object[]{paso.getNumero(), paso.getFrente(), paso.getAccion(),
+                    paso.getFrontera().isEmpty() ? "[]" : paso.getFrontera().toString()});
+        }
+        tabla.setModel(pasos);
+        ajustarAnchos(tabla, 55, 105, 310, 190);
+    }
+
+    private void mostrarRegresion(ResultadoRecorrido resultado) {
+        DefaultTableModel regresion = modelo("Nodo", "Padre", "Tramos", "Camino reconstruido");
+        for (String id : datos.grafo.getIdsOrdenados()) {
+            Integer distancia = resultado.getDistancias().get(id);
+            if (distancia == null) {
+                regresion.addRow(new Object[]{id, "—", "∞", "Inalcanzable"});
+            } else {
+                String padre = resultado.getPadres().get(id);
+                regresion.addRow(new Object[]{id, padre == null ? "—" : padre, distancia,
+                        String.join(" → ", resultado.caminoHasta(id))});
+            }
+        }
+        vista.tablaRegresion.setModel(regresion);
+        ajustarAnchos(vista.tablaRegresion, 90, 90, 75, 330);
+    }
+
+    private void mostrarTrazaMst(JTable tabla, ResultadoMST<String> resultado) {
+        DefaultTableModel pasos = modelo("Paso", "Arista candidata", "Decisión", "Componentes / nodos", "Costo acumulado");
+        for (PasoMST<String> paso : resultado.getPasos()) {
+            pasos.addRow(new Object[]{paso.getNumero(), paso.getArista(), paso.getAccion(),
+                    paso.getComponentes(), numero.format(paso.getCostoAcumulado())});
+        }
+        tabla.setModel(pasos);
+        ajustarAnchos(tabla, 50, 150, 190, 220, 105);
+    }
+
+    private void limpiarTrazas() {
+        vista.tablaBfs.setModel(modelo("Paso", "FO · procesado", "Acción", "FI · frontera restante"));
+        vista.tablaDfs.setModel(modelo("Paso", "FO · procesado", "Acción", "FI · frontera restante"));
+        vista.tablaRegresion.setModel(modelo("Nodo", "Padre", "Tramos", "Camino reconstruido"));
     }
 
     /** Muestra todas las rutas, incluidas las que se encuentran cerradas. */
@@ -227,9 +310,16 @@ final class ControladorMenu {
     /** Informa que el alcance elegido no contiene nodos para calcular el MST. */
     private void sinNodosMST() {
         vista.arbol.setModel(modelo("Extremo A", "Extremo B", "Costo"));
+        limpiarTrazaMst(vista.tablaPrim);
+        limpiarTrazaMst(vista.tablaKruskal);
         vista.costo.setForeground(GRIS);
         vista.costo.setText("Sin nodos para el MST");
         vista.estado.setText("Selecciona todos los nodos para ampliar el alcance.");
+        actualizarGrafico(java.util.Collections.emptyList());
+    }
+
+    private void limpiarTrazaMst(JTable tabla) {
+        tabla.setModel(modelo("Paso", "Arista candidata", "Decisión", "Componentes / nodos", "Costo acumulado"));
     }
 
     /** Presenta las aristas elegidas, el costo y la conectividad resultante. */
@@ -249,6 +339,16 @@ final class ControladorMenu {
             vista.estado.setText(kruskal ? "Red desconectada. Se muestra el bosque mínimo."
                     : "Red desconectada. Solo se muestra la componente de " + inicio + ".");
         }
+        actualizarGrafico(resultado.getAristasSeleccionadas());
+    }
+
+    /** Sincroniza la visualización con las rutas actuales y las aristas del MST. */
+    private void actualizarGrafico(List<AristaMST<String>> aristasSeleccionadas) {
+        List<String[]> extremos = new java.util.ArrayList<>();
+        for (AristaMST<String> arista : aristasSeleccionadas) {
+            extremos.add(new String[]{arista.getOrigen(), arista.getDestino()});
+        }
+        vista.grafoPanel.actualizar(datos.grafo.getNodos().values(), datos.rutas, extremos);
     }
 
     /** Crea un modelo de tabla de solo lectura con las columnas indicadas. */

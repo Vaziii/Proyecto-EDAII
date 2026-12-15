@@ -38,7 +38,7 @@ public final class IntegracionRecorridos {
 
     /** Resume el recorrido DFS, los ciclos dirigidos y los componentes conexos. */
     public static String ejecutarDfs(Grafo grafo, String origen) {
-        List<String> recorrido = DFS.recorrerDesde(grafo, origen);
+        List<String> recorrido = DFS.trazar(grafo, origen).getOrden();
         if (recorrido.isEmpty()) {
             return "El origen seleccionado no existe en la red.";
         }
